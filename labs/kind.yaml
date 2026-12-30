@@ -6,17 +6,18 @@ nodes:
       - hostPath: ./labs/audit.yaml
         containerPath: /etc/kg-audit/policy.yaml
         readOnly: true
+    # Match the kubeadm template selected by kind 0.33.0 for the pinned 1.35.8 node.
     kubeadmConfigPatches:
       - |
-        apiVersion: kubeadm.k8s.io/v1beta4
         kind: ClusterConfiguration
+        apiVersion: kubeadm.k8s.io/v1beta3
         apiServer:
           extraArgs:
-            - {name: audit-policy-file, value: /etc/kg-audit/policy.yaml}
-            - {name: audit-log-path, value: /var/log/kg-audit/audit.log}
-            - {name: audit-log-maxage, value: "1"}
-            - {name: audit-log-maxbackup, value: "2"}
-            - {name: audit-log-maxsize, value: "10"}
+            audit-policy-file: /etc/kg-audit/policy.yaml
+            audit-log-path: /var/log/kg-audit/audit.log
+            audit-log-maxage: "1"
+            audit-log-maxbackup: "2"
+            audit-log-maxsize: "10"
           extraVolumes:
-            - {name: policy, hostPath: /etc/kg-audit, mountPath: /etc/kg-audit, readOnly: true, pathType: Directory}
+            - {name: policy, hostPath: /etc/kg-audit/policy.yaml, mountPath: /etc/kg-audit/policy.yaml, readOnly: true, pathType: File}
             - {name: logs, hostPath: /var/log/kg-audit, mountPath: /var/log/kg-audit, readOnly: false, pathType: DirectoryOrCreate}

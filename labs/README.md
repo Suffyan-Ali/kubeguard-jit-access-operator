@@ -18,12 +18,15 @@ pay get accessrequests,accessdecisions
 
 **Goal** · Show the difference between application health, authorization and request admission.
 
+The [first live test](https://github.com/Suffyan-Ali/kubeguard-jit-access-operator/actions/runs/52716241720) reached the recovery check without an audit file. A working cluster can still lack the expected audit settings. The [kind configuration](kind.yaml) now targets the kubeadm v1beta3 template for this pinned node. The automatic suite checks the running API server flags and a real log record first. When changing versions, check both again.
+
 1. Confirm the application works as the administrator.
 2. Ask the same question as alex. The fresh call should return Forbidden.
 3. Preview invalid input without persisting it.
 
 ```bash
 pay logs receipt
+bash lab.sh audit | tail -5
 read_receipt
 pay auth can-i create accessrequests --as=alex
 pay auth can-i create accessdecisions --as=alex
