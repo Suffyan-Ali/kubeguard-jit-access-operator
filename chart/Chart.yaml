@@ -1,0 +1,7 @@
+apiVersion: v2
+name: kubeguard
+description: Single-namespace, time-limited Kubernetes log access lab
+version: 0.1.0
+appVersion: "0.1.0"
+type: application
+kubeVersion: ">=1.32.0-0"
