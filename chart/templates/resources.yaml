@@ -1,0 +1,84 @@
+{{- if ne .Release.Namespace "kubeguard-system" }}
+{{- fail "This lab must be installed in kubeguard-system" }}
+{{- end }}
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: accessrequests.security.kubeguard.io
+spec:
+  group: security.kubeguard.io
+  scope: Namespaced
+  names:
+    kind: AccessRequest
+    plural: accessrequests
+    singular: accessrequest
+    shortNames: [kgar]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources: {status: {}}
+      additionalPrinterColumns:
+        - {name: Requester, type: string, jsonPath: .spec.requester}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+        - {name: Deadline, type: string, jsonPath: .status.expiresAt}
+        - {name: Detail, type: string, jsonPath: .status.detail}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [requester, accessProfile, ttlSeconds, reason]
+              x-kubernetes-validations:
+                - rule: self == oldSelf
+                  message: Requests cannot be edited. Submit a new request.
+              properties:
+                requester: {type: string, minLength: 1, maxLength: 63}
+                accessProfile: {type: string, enum: [pod-log-reader]}
+                ttlSeconds: {type: integer, minimum: 30, maximum: 900}
+                reason: {type: string, minLength: 8, maxLength: 200, pattern: '.*\S.*'}
+            status:
+              type: object
+              properties:
+                phase: {type: string}
+                detail: {type: string}
+                expiresAt: {type: string}
+                bindingName: {type: string}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: accessdecisions.security.kubeguard.io
+spec:
+  group: security.kubeguard.io
+  scope: Namespaced
+  names:
+    kind: AccessDecision
+    plural: accessdecisions
+    singular: accessdecision
+    shortNames: [kgad]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      additionalPrinterColumns:
+        - {name: Reviewer, type: string, jsonPath: .spec.reviewer}
+        - {name: Verdict, type: string, jsonPath: .spec.verdict}
+        - {name: RequestUID, type: string, jsonPath: .spec.requestUID}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          properties:
+            spec:
+              type: object
+              required: [reviewer, requestUID, verdict]
+              x-kubernetes-validations:
+                - rule: self == oldSelf
+                  message: Decisions cannot be edited.
+              properties:
+                reviewer: {type: string, minLength: 1, maxLength: 63}
+                requestUID: {type: string, pattern: '^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$'}
+                verdict: {type: string, enum: [Approved, Denied]}

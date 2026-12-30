@@ -1,0 +1,78 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: identities.kubeguard.io}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [security.kubeguard.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [accessrequests, accessdecisions]
+  validations:
+    - expression: >-
+        request.resource.resource == 'accessrequests'
+        ? (request.userInfo.username == 'alex' && object.spec.requester == request.userInfo.username)
+        : (request.userInfo.username == 'sam' && object.spec.reviewer == request.userInfo.username)
+      message: KubeGuard requires the authenticated lab identity to match the declared actor.
+    - expression: >-
+        (!has(object.metadata.finalizers) || size(object.metadata.finalizers) == 0) &&
+        (!has(object.metadata.ownerReferences) || size(object.metadata.ownerReferences) == 0)
+      message: User-supplied finalizers and owners are disallowed in this lab.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: identities.kubeguard.io}
+spec:
+  policyName: identities.kubeguard.io
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: payments}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: grants.kubeguard.io}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [rbac.authorization.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, DELETE, UPDATE]
+        resources: [rolebindings]
+  matchConditions:
+    - name: from-operator
+      expression: "request.userInfo.username == 'system:serviceaccount:kubeguard-system:kubeguard'"
+  variables:
+    - name: candidate
+      expression: "request.operation == 'DELETE' ? oldObject : object"
+  validations:
+    - expression: >-
+        request.operation != 'UPDATE' && request.namespace == 'payments' &&
+        variables.candidate.metadata.name.matches('^kg-[a-f0-9-]{36}$') &&
+        has(variables.candidate.metadata.labels) &&
+        'app.kubernetes.io/managed-by' in variables.candidate.metadata.labels &&
+        variables.candidate.metadata.labels['app.kubernetes.io/managed-by'] == 'kubeguard'
+      message: Only reserved KubeGuard grants may be managed.
+    - expression: >-
+        request.operation == 'DELETE' ||
+        (object.roleRef.kind == 'Role' && object.roleRef.name == 'kg-pod-logs' &&
+        size(object.subjects) == 1 && object.subjects[0].kind == 'User' &&
+        object.subjects[0].name == 'alex' &&
+        has(object.metadata.ownerReferences) && size(object.metadata.ownerReferences) == 1 &&
+        object.metadata.ownerReferences[0].apiVersion == 'security.kubeguard.io/v1alpha1' &&
+        object.metadata.ownerReferences[0].kind == 'AccessRequest' &&
+        object.metadata.name == 'kg-' + string(object.metadata.ownerReferences[0].uid) &&
+        (!has(object.metadata.finalizers) || size(object.metadata.finalizers) == 0))
+      message: Only the log reader profile for the lab requester is allowed.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: grants.kubeguard.io}
+spec:
+  policyName: grants.kubeguard.io
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: payments}

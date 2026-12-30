@@ -1,0 +1,70 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kubeguard, namespace: kubeguard-system}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kg-pod-logs, namespace: payments}
+rules:
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kg-controller, namespace: payments}
+rules:
+  - apiGroups: ["security.kubeguard.io"]
+    resources: ["accessrequests", "accessdecisions"]
+    verbs: ["get", "list"]
+  - apiGroups: ["security.kubeguard.io"]
+    resources: ["accessrequests/status"]
+    verbs: ["patch"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["rolebindings"]
+    verbs: ["list", "create", "delete"]
+  - apiGroups: ["rbac.authorization.k8s.io"]
+    resources: ["roles"]
+    resourceNames: ["kg-pod-logs"]
+    verbs: ["bind"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kg-controller, namespace: payments}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kg-controller}
+subjects:
+  - {kind: ServiceAccount, name: kubeguard, namespace: kubeguard-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kg-request, namespace: payments}
+rules:
+  - apiGroups: ["security.kubeguard.io"]
+    resources: ["accessrequests"]
+    verbs: ["create", "get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kg-request, namespace: payments}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kg-request}
+subjects:
+  - {kind: User, name: alex, apiGroup: rbac.authorization.k8s.io}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: kg-review, namespace: payments}
+rules:
+  - apiGroups: ["security.kubeguard.io"]
+    resources: ["accessrequests"]
+    verbs: ["get", "list"]
+  - apiGroups: ["security.kubeguard.io"]
+    resources: ["accessdecisions"]
+    verbs: ["create", "get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: kg-review, namespace: payments}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: kg-review}
+subjects:
+  - {kind: User, name: sam, apiGroup: rbac.authorization.k8s.io}
