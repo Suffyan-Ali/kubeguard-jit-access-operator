@@ -1,0 +1,11 @@
+.lab/
+.tools/
+bin/
+coverage.out
+*.kubeconfig
+*.key
+*.pem
+*.token
+.env
+__pycache__/
+.DS_Store
