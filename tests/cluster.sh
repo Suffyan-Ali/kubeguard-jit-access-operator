@@ -55,6 +55,19 @@ cleanup(){
 }
 trap cleanup EXIT
 
+k -n kube-system get pod kube-apiserver-kubeguard-lab-control-plane -o json | jq -e '
+  .spec.containers[] | select(.name=="kube-apiserver") | .command |
+  (index("--audit-policy-file=/etc/kg-audit/policy.yaml") != null and
+   index("--audit-log-path=/var/log/kg-audit/audit.log") != null)' >/dev/null ||
+  fail 'Missing API server audit flags. Check the kind and kubeadm template versions.'
+p logs receipt >/dev/null
+audit_ready(){
+  bash lab.sh audit >.lab/audit-ready.tsv || return 1
+  awk -F'\t' '$6=="pods" && $7=="log" && $8=="receipt" && $9=="200"{ok=1} END{exit !ok}' .lab/audit-ready.tsv
+}
+await_check 20 audit_ready
+pass 'The API server loaded both audit flags and recorded an actual log read.'
+
 s rollout status deploy/kubeguard --timeout=90s
 must_refuse 'Forbidden' userlog
 canread no || fail 'Unexpected initial grant'

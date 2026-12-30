@@ -10,6 +10,21 @@ import yaml
 if not __debug__:
     raise SystemExit("Run without -O")
 root = Path(__file__).resolve().parents[1]
+node = yaml.safe_load((root / "labs/kind.yaml").read_text())["nodes"][0]
+patch = yaml.safe_load(node["kubeadmConfigPatches"][0])
+assert patch["apiVersion"] == "kubeadm.k8s.io/v1beta3" and patch["kind"] == "ClusterConfiguration"
+args = patch["apiServer"]["extraArgs"]
+volumes = {v["name"]: v for v in patch["apiServer"]["extraVolumes"]}
+mount = node["extraMounts"][0]
+assert mount["readOnly"] and (root / mount["hostPath"]).resolve() == root / "labs/audit.yaml"
+assert mount["containerPath"] == volumes["policy"]["hostPath"]
+assert volumes["policy"]["readOnly"] and volumes["policy"]["mountPath"] == args["audit-policy-file"]
+assert args["audit-log-path"] == "/var/log/kg-audit/audit.log"
+assert volumes["logs"]["hostPath"] == volumes["logs"]["mountPath"] == "/var/log/kg-audit"
+assert not volumes["logs"]["readOnly"] and volumes["logs"]["pathType"] == "DirectoryOrCreate"
+policy = yaml.safe_load((root / "labs/audit.yaml").read_text())
+assert policy["rules"][0]["level"] == "Metadata" and policy["rules"][0]["namespaces"] == ["payments"]
+assert any(x["group"] == "" and "pods/log" in x["resources"] for x in policy["rules"][0]["resources"])
 resources = list(yaml.safe_load_all(Path(sys.argv[1]).read_text()))
 obj = {(o["kind"], o["metadata"]["name"]): o for o in resources}
 assert len(obj) == len(resources) == 16, len(obj)
