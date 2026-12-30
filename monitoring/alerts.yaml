@@ -1,0 +1,28 @@
+groups:
+  - name: kubeguard
+    interval: 5s
+    rules:
+      - alert: KubeGuardUnreachable
+        expr: up{job="kubeguard"} == 0 or absent(up{job="kubeguard"})
+        for: 20s
+        labels: {severity: critical}
+        annotations:
+          summary: Controller metrics unreachable. Check live RoleBindings immediately.
+      - alert: KubeGuardOverdue
+        expr: kubeguard_overdue_bindings{job="kubeguard"} > 0
+        for: 10s
+        labels: {severity: critical}
+        annotations:
+          summary: A managed binding remains past its request deadline.
+      - alert: KubeGuardStalled
+        expr: time() - kubeguard_last_success_timestamp_seconds{job="kubeguard"} > 20
+        for: 10s
+        labels: {severity: warning}
+        annotations:
+          summary: Controller has no recent complete reconciliation.
+      - alert: KubeGuardUnexpectedGrant
+        expr: kubeguard_unexpected_bindings{job="kubeguard"} > 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: An invalid or orphaned binding is still present.

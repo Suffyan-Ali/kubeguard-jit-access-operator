@@ -1,0 +1,40 @@
+rule_files: [alerts.yaml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - series: 'up{job="kubeguard"}'
+        values: '1 0+0x8'
+      - series: 'kubeguard_overdue_bindings{job="kubeguard"}'
+        values: '0 1+0x3 0+0x4'
+      - series: 'kubeguard_unexpected_bindings{job="kubeguard"}'
+        values: '0 1+0x7'
+      - series: 'kubeguard_last_success_timestamp_seconds{job="kubeguard"}'
+        values: '1+0x8'
+    alert_rule_test:
+      - eval_time: 10s
+        alertname: KubeGuardOverdue
+        exp_alerts: []
+      - eval_time: 15s
+        alertname: KubeGuardOverdue
+        exp_alerts:
+          - exp_labels: {job: kubeguard, severity: critical}
+            exp_annotations: {summary: A managed binding remains past its request deadline.}
+      - eval_time: 30s
+        alertname: KubeGuardOverdue
+        exp_alerts: []
+      - eval_time: 30s
+        alertname: KubeGuardUnreachable
+        exp_alerts:
+          - exp_labels: {job: kubeguard, severity: critical}
+            exp_annotations: {summary: Controller metrics unreachable. Check live RoleBindings immediately.}
+      - eval_time: 35s
+        alertname: KubeGuardStalled
+        exp_alerts:
+          - exp_labels: {job: kubeguard, severity: warning}
+            exp_annotations: {summary: Controller has no recent complete reconciliation.}
+      - eval_time: 25s
+        alertname: KubeGuardUnexpectedGrant
+        exp_alerts:
+          - exp_labels: {job: kubeguard, severity: warning}
+            exp_annotations: {summary: An invalid or orphaned binding is still present.}

@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+rule_files: [alerts.yaml]
+scrape_configs:
+  - job_name: kubeguard
+    scrape_timeout: 4s
+    static_configs:
+      - targets: ["kubeguard.kubeguard-system.svc:8080"]
