@@ -1,0 +1,45 @@
+name: KubeGuard verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kg-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Prepare verified clients
+        run: |
+          bash tools.sh
+          helm version
+          python3 -m venv "$RUNNER_TEMP/kg-checks"
+          "$RUNNER_TEMP/kg-checks/bin/pip" install PyYAML==6.0.3 jsonschema==4.25.1
+          echo "$RUNNER_TEMP/kg-checks/bin" >> "$GITHUB_PATH"
+      - name: Check Go, chart, policy and dashboards
+        run: bash tests/check.sh
+      - name: Build the image and start an isolated kind cluster
+        run: bash lab.sh up
+      - name: Verify the live grant, denial, expiry, outage and recovery
+        run: bash lab.sh verify
+      - name: Preserve anonymized pass criteria
+        if: always()
+        run: if test -f .lab/evidence.md; then cat .lab/evidence.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Show lab diagnostics on failure
+        if: failure()
+        run: if test -s .lab/owned; then bash lab.sh diagnose; fi
+      - name: Destroy the disposable cluster
+        if: always()
+        run: bash lab.sh down
