@@ -1,0 +1,14 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages: [RequestReceived]
+rules:
+  - level: Metadata
+    namespaces: [payments]
+    resources:
+      - group: security.kubeguard.io
+        resources: [accessrequests, accessdecisions, accessrequests/status]
+      - group: rbac.authorization.k8s.io
+        resources: [rolebindings]
+      - group: ""
+        resources: [pods/log, secrets]
+  - level: None

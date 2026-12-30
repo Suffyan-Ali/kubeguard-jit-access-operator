@@ -1,0 +1,8 @@
+apiVersion: security.kubeguard.io/v1alpha1
+kind: AccessRequest
+metadata: {name: incident, namespace: payments}
+spec:
+  requester: alex
+  accessProfile: pod-log-reader
+  ttlSeconds: 120
+  reason: Check the synthetic receipt service log

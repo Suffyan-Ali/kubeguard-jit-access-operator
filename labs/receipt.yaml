@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: receipt, namespace: payments, labels: {app: receipt}}
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: receipt
+      image: busybox:1.37.0
+      command: ["sh", "-c", "echo 'demo receipt ready'; while true; do sleep 600; done"]
+      resources:
+        requests: {cpu: 5m, memory: 8Mi}
+        limits: {cpu: 50m, memory: 32Mi}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: ["ALL"]}

@@ -1,0 +1,16 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata: {name: kubeguard-request-window}
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [security.kubeguard.io]
+        apiVersions: [v1alpha1]
+        operations: [CREATE]
+        resources: [accessrequests]
+  validations:
+    - expression: >-
+        object.spec.ttlSeconds >= 30 && object.spec.ttlSeconds <= 900 &&
+        object.spec.accessProfile == 'pod-log-reader'
+      message: Use the log reader profile for 30 to 900 seconds.
